@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -45,6 +46,36 @@ class AuthController extends Controller
         return back()
             ->withErrors(['login' => 'Username/email atau kata sandi salah, atau akun nonaktif.'])
             ->onlyInput('login');
+    }
+
+    public function loginAdmin(Request $request): RedirectResponse
+    {
+        return $this->loginAsRole($request, 'user@klinik.com', 'admin');
+    }
+
+    public function loginKasir(Request $request): RedirectResponse
+    {
+        return $this->loginAsRole($request, 'kasir@klinik.com', 'kasir');
+    }
+
+    private function loginAsRole(Request $request, string $email, string $role): RedirectResponse
+    {
+        $user = User::query()
+            ->where('email', $email)
+            ->where('role', $role)
+            ->where('is_active', true)
+            ->first();
+
+        if (! $user) {
+            return back()->withErrors([
+                'login' => 'Akun untuk peran tersebut belum tersedia.',
+            ]);
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request): RedirectResponse

@@ -26,6 +26,8 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+    Route::post('/login/admin', [AuthController::class, 'loginAdmin'])->name('login.admin');
+    Route::post('/login/kasir', [AuthController::class, 'loginKasir'])->name('login.kasir');
 });
 
 // Authenticated routes
