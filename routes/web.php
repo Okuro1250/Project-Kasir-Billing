@@ -1,11 +1,5 @@
 <?php
 
-<<<<<<< HEAD
-use Illuminate\Support\Facades\Route;
-
-Route::get('/', function () {
-    return view('welcome');
-=======
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BantuanController;
 use App\Http\Controllers\DashboardController;
@@ -101,5 +95,4 @@ Route::middleware('auth')->group(function () {
 
         Route::resource('users', UserController::class)->except(['show']);
     });
->>>>>>> fc2a73ee6d1fa1a08dca5b716838a4a4a1896548
 });
