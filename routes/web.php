@@ -2,11 +2,11 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BantuanController;
-use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiskonController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LayananController;
 use App\Http\Controllers\MetodePembayaranController;
+use App\Http\Controllers\NavigationPageController;
 use App\Http\Controllers\PasienController;
 use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\RekamMedisController;
@@ -34,15 +34,29 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    // Dashboard (Semua role aktif: FR-12, UC-16)
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    // Kerangka halaman Kasir Billing. Semua halaman menggunakan placeholder tanpa data bisnis.
+    Route::middleware('role:admin,kasir')->get('/dashboard', [NavigationPageController::class, 'dashboard'])->name('dashboard');
+
+    Route::middleware('role:kasir')->group(function () {
+        Route::get('/rekam-medis', [NavigationPageController::class, 'rekamMedis'])->name('rekam-medis.index');
+        Route::get('/tagihan', [NavigationPageController::class, 'tagihan'])->name('tagihan.index');
+        Route::get('/transaksi', [NavigationPageController::class, 'transaksi'])->name('transaksi.index');
+        Route::get('/bukti-pembayaran', [NavigationPageController::class, 'buktiPembayaran'])->name('bukti-pembayaran.index');
+        Route::get('/dokumen-klinis', [NavigationPageController::class, 'dokumenKlinis'])->name('dokumen-klinis.index');
+    });
+
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/riwayat-transaksi', [NavigationPageController::class, 'riwayatTransaksi'])->name('riwayat-transaksi.index');
+        Route::get('/tarif-layanan', [NavigationPageController::class, 'tarifLayanan'])->name('tarif-layanan.index');
+        Route::get('/diskon', [NavigationPageController::class, 'diskon'])->name('diskon.index');
+    });
+
     Route::get('/bantuan', [BantuanController::class, 'index'])->name('bantuan.index');
 
     // Data Pasien (Admin, Kasir, Petugas Klinik)
     Route::resource('pasien', PasienController::class);
 
     // Rekam Medis Elektronik Ringkas (UC-01)
-    Route::get('rekam-medis', [RekamMedisController::class, 'index'])->name('rekam-medis.index');
     Route::get('rekam-medis/{rekam_medi}', [RekamMedisController::class, 'show'])->whereNumber('rekam_medi')->name('rekam-medis.show');
     Route::middleware('role:admin,petugas_klinik')->group(function () {
         Route::get('rekam-medis/create', [RekamMedisController::class, 'create'])->name('rekam-medis.create');
@@ -67,7 +81,6 @@ Route::middleware('auth')->group(function () {
 
     // Kasir & Billing POS (Admin & Kasir: FR-02, FR-03, FR-04, UC-02..UC-08)
     Route::middleware('role:admin,kasir')->group(function () {
-        Route::get('transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
         Route::post('transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
         Route::post('transaksi/{transaksi}/item', [TransaksiController::class, 'tambahItem'])->whereNumber('transaksi')->name('transaksi.item.store');
         Route::delete('transaksi/{transaksi}/item/{detail}', [TransaksiController::class, 'hapusItem'])->whereNumber('transaksi')->whereNumber('detail')->name('transaksi.item.destroy');
@@ -88,7 +101,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('layanan', LayananController::class)->except(['show']);
         Route::post('layanan/{layanan}/stok', [LayananController::class, 'updateStok'])->whereNumber('layanan')->name('layanan.stok');
 
-        Route::resource('diskon', DiskonController::class)->except(['show']);
+        Route::resource('diskon', DiskonController::class)->except(['show', 'index']);
 
         Route::get('metode-pembayaran', [MetodePembayaranController::class, 'index'])->name('metode-pembayaran.index');
         Route::post('metode-pembayaran', [MetodePembayaranController::class, 'store'])->name('metode-pembayaran.store');

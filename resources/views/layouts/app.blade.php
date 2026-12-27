@@ -59,6 +59,15 @@
             background: rgba(255, 255, 255, 0.18);
         }
 
+        .sidebar-section {
+            margin: 16px 0 4px;
+            padding: 0 14px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 0.08em;
+        }
+
         .sidebar-footer {
             margin-top: auto;
             padding-top: 24px;
