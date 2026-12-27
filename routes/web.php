@@ -34,8 +34,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    // Kerangka halaman Kasir Billing. Semua halaman menggunakan placeholder tanpa data bisnis.
-    Route::middleware('role:admin,kasir')->get('/dashboard', [NavigationPageController::class, 'dashboard'])->name('dashboard');
+    // Dashboard diarahkan ke LaporanController (rekap pemasukan)
+    Route::middleware('role:admin,kasir')->get('/dashboard', [LaporanController::class, 'index'])->name('dashboard');
 
     Route::middleware('role:kasir')->group(function () {
         Route::get('/rekam-medis', [NavigationPageController::class, 'rekamMedis'])->name('rekam-medis.index');
@@ -45,10 +45,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/dokumen-klinis', [NavigationPageController::class, 'dokumenKlinis'])->name('dokumen-klinis.index');
     });
 
+    // Menu Admin Kasir diarahkan ke Controller fitur aslinya
     Route::middleware('role:admin')->group(function () {
-        Route::get('/riwayat-transaksi', [NavigationPageController::class, 'riwayatTransaksi'])->name('riwayat-transaksi.index');
-        Route::get('/tarif-layanan', [NavigationPageController::class, 'tarifLayanan'])->name('tarif-layanan.index');
-        Route::get('/diskon', [NavigationPageController::class, 'diskon'])->name('diskon.index');
+        Route::get('/riwayat-transaksi', [TransaksiController::class, 'riwayat'])->name('riwayat-transaksi.index');
+        Route::get('/tarif-layanan', [LayananController::class, 'index'])->name('tarif-layanan.index');
+        Route::get('/diskon', [DiskonController::class, 'index'])->name('diskon.index');
     });
 
     Route::get('/bantuan', [BantuanController::class, 'index'])->name('bantuan.index');
