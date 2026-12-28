@@ -10,11 +10,8 @@ return new class extends Migration
     {
         Schema::create('metode_pembayaran', function (Blueprint $table) {
             $table->id();
-            $table->string('kode', 30)->unique(); // tunai, kartu, qris, klaim_dsm
-            $table->string('nama_metode', 60);
-            $table->string('icon', 40)->default('bi-cash-stack');
-            $table->string('keterangan')->nullable();
-            $table->boolean('is_active')->default(true);
+            $table->string('nama_metode', 80);
+            $table->text('keterangan')->nullable();
             $table->timestamps();
         });
     }

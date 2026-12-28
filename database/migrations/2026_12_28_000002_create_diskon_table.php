@@ -11,12 +11,9 @@ return new class extends Migration
         Schema::create('diskon', function (Blueprint $table) {
             $table->id();
             $table->string('nama_diskon', 120);
-            $table->string('kategori_diskon', 20)->default('persen'); // persen, nominal
+            $table->string('kategori_diskon', 30);
             $table->decimal('nilai_diskon', 12, 2)->default(0);
-            $table->string('target_warga', 30)->nullable(); // mahasiswa_unisa, sivitas_unisa, umum, null (semua)
-            $table->boolean('berlaku_untuk_sks')->default(false); // DSM: SKS tetap bayar!
-            $table->string('status_diskon', 20)->default('aktif'); // aktif, nonaktif
-            $table->text('keterangan')->nullable();
+            $table->string('status_diskon', 30)->default('aktif');
             $table->timestamps();
         });
     }
