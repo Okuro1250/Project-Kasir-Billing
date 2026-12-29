@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BantuanController;
 use App\Http\Controllers\DiskonController;
+use App\Http\Controllers\DokterController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LayananController;
 use App\Http\Controllers\MetodePembayaranController;
@@ -34,8 +35,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    // Dashboard diarahkan ke LaporanController (rekap pemasukan)
-    Route::middleware('role:admin,kasir')->get('/dashboard', [LaporanController::class, 'index'])->name('dashboard');
+    // Kerangka halaman Kasir Billing (sementara aman dari View [laporan.index] not found)
+    Route::middleware('role:admin,kasir')->get('/dashboard', [NavigationPageController::class, 'dashboard'])->name('dashboard');
 
     Route::middleware('role:kasir')->group(function () {
         Route::get('/rekam-medis', [NavigationPageController::class, 'rekamMedis'])->name('rekam-medis.index');
@@ -45,11 +46,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/dokumen-klinis', [NavigationPageController::class, 'dokumenKlinis'])->name('dokumen-klinis.index');
     });
 
-    // Menu Admin Kasir diarahkan ke Controller fitur aslinya
+    // Menu Admin Kasir diarahkan ke Controller fitur aktif
     Route::middleware('role:admin')->group(function () {
         Route::get('/riwayat-transaksi', [TransaksiController::class, 'riwayat'])->name('riwayat-transaksi.index');
-        Route::get('/tarif-layanan', [LayananController::class, 'index'])->name('tarif-layanan.index');
-        Route::get('/diskon', [DiskonController::class, 'index'])->name('diskon.index');
+        Route::get('/dokter', [DokterController::class, 'index'])->name('dokter.index');
+        Route::get('/tarif-layanan', fn () => redirect()->route('dokter.index'))->name('tarif-layanan.index');
     });
 
     Route::get('/bantuan', [BantuanController::class, 'index'])->name('bantuan.index');
@@ -102,12 +103,12 @@ Route::middleware('auth')->group(function () {
         Route::resource('layanan', LayananController::class)->except(['show']);
         Route::post('layanan/{layanan}/stok', [LayananController::class, 'updateStok'])->whereNumber('layanan')->name('layanan.stok');
 
-        Route::resource('diskon', DiskonController::class)->except(['show', 'index']);
+        Route::resource('diskon', DiskonController::class)->except(['show']);
 
         Route::get('metode-pembayaran', [MetodePembayaranController::class, 'index'])->name('metode-pembayaran.index');
         Route::post('metode-pembayaran', [MetodePembayaranController::class, 'store'])->name('metode-pembayaran.store');
         Route::put('metode-pembayaran/{metodePembayaran}', [MetodePembayaranController::class, 'update'])->whereNumber('metodePembayaran')->name('metode-pembayaran.update');
-        Route::delete('metode-pembayaran/{metodePembayaran}', [MetodePembayaranController::class, 'destroy'])->whereNumber('metodePembayaran')->name('metode-pembayaran.destroy');
+        Route::delete('metode-pembayaran/{metodePembayaran}', [MetodePembayaranController::class, 'destroy'])->whereNumber('metode-pembayaran')->name('metode-pembayaran.destroy');
 
         Route::resource('users', UserController::class)->except(['show']);
     });

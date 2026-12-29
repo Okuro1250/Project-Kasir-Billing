@@ -24,17 +24,8 @@ class DiskonController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'nama_diskon' => ['required', 'string', 'max:120'],
-            'kategori_diskon' => ['required', Rule::in(['persen', 'nominal'])],
-            'nilai_diskon' => ['required', 'numeric', 'min:0'],
-            'target_warga' => ['nullable', Rule::in(['mahasiswa_unisa', 'sivitas_unisa', 'umum'])],
-            'berlaku_untuk_sks' => ['nullable', 'boolean'],
-            'status_diskon' => ['required', Rule::in(['aktif', 'nonaktif'])],
-            'keterangan' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $this->validateDiskon($request);
 
-        $validated['berlaku_untuk_sks'] = $request->boolean('berlaku_untuk_sks');
         Diskon::create($validated);
 
         return redirect()->route('diskon.index')->with('success', 'Aturan diskon berhasil ditambahkan.');
@@ -47,17 +38,8 @@ class DiskonController extends Controller
 
     public function update(Request $request, Diskon $diskon): RedirectResponse
     {
-        $validated = $request->validate([
-            'nama_diskon' => ['required', 'string', 'max:120'],
-            'kategori_diskon' => ['required', Rule::in(['persen', 'nominal'])],
-            'nilai_diskon' => ['required', 'numeric', 'min:0'],
-            'target_warga' => ['nullable', Rule::in(['mahasiswa_unisa', 'sivitas_unisa', 'umum'])],
-            'berlaku_untuk_sks' => ['nullable', 'boolean'],
-            'status_diskon' => ['required', Rule::in(['aktif', 'nonaktif'])],
-            'keterangan' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $this->validateDiskon($request);
 
-        $validated['berlaku_untuk_sks'] = $request->boolean('berlaku_untuk_sks');
         $diskon->update($validated);
 
         return redirect()->route('diskon.index')->with('success', 'Aturan diskon berhasil diperbarui.');
@@ -68,5 +50,31 @@ class DiskonController extends Controller
         $diskon->delete();
 
         return redirect()->route('diskon.index')->with('success', 'Aturan diskon berhasil dihapus.');
+    }
+
+    private function validateDiskon(Request $request): array
+    {
+        $rules = [
+            'nama_diskon' => ['required', 'string', 'max:120'],
+            'kategori_diskon' => ['required', Rule::in(['persen', 'nominal'])],
+            'nilai_diskon' => [
+                'required',
+                'numeric',
+                'min:0',
+                Rule::when($request->input('kategori_diskon') === 'persen', ['max:100']),
+            ],
+            'target_warga' => ['nullable', Rule::in(['mahasiswa_unisa', 'sivitas_unisa', 'umum'])],
+            'berlaku_untuk_sks' => ['nullable', 'boolean'],
+            'status_diskon' => ['required', Rule::in(['aktif', 'nonaktif'])],
+            'keterangan' => ['nullable', 'string', 'max:500'],
+        ];
+
+        $validated = $request->validate($rules, [
+            'nilai_diskon.max' => 'Nilai diskon persen tidak boleh lebih dari 100%.',
+        ]);
+
+        $validated['berlaku_untuk_sks'] = $request->boolean('berlaku_untuk_sks');
+
+        return $validated;
     }
 }

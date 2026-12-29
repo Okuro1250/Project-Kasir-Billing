@@ -36,7 +36,7 @@
         </a>
         <a href="{{ route('tarif-layanan.index') }}"
            class="{{ request()->routeIs('tarif-layanan.*') ? 'active' : '' }}">
-            Tarif Layanan
+            Dokter
         </a>
         <a href="{{ route('diskon.index') }}"
            class="{{ request()->routeIs('diskon.*') ? 'active' : '' }}">
