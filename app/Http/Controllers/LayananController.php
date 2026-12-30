@@ -144,6 +144,10 @@ class LayananController extends Controller
 
     public function destroy(Layanan $layanan): RedirectResponse
     {
+        if ($layanan->detailTransaksi()->exists() || $layanan->obatLogs()->exists() || $layanan->resep()->exists()) {
+            return back()->with('error', 'Layanan yang sudah memiliki riwayat transaksi, stok, atau resep tidak dapat dihapus.');
+        }
+
         $nama = $layanan->nama_layanan;
         $layanan->delete();
 

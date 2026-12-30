@@ -114,6 +114,148 @@
             padding: 32px;
         }
 
+        .content-card {
+            margin-bottom: 20px;
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #ffffff;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 14px;
+            align-items: end;
+        }
+
+        .field {
+            display: grid;
+            gap: 6px;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 9px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font: inherit;
+        }
+
+        textarea {
+            min-height: 90px;
+        }
+
+        .button {
+            display: inline-block;
+            padding: 9px 13px;
+            border: 0;
+            border-radius: 7px;
+            background: #0f766e;
+            color: #ffffff;
+            cursor: pointer;
+            font: inherit;
+            text-decoration: none;
+        }
+
+        .button-secondary {
+            background: #475569;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #ffffff;
+        }
+
+        th,
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f8fafc;
+        }
+
+        .notice {
+            margin-bottom: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .notice-error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 14px;
+        }
+
+        .metric {
+            padding: 16px;
+            border-radius: 10px;
+            background: #ecfdf5;
+        }
+
+        .metric strong {
+            display: block;
+            margin-top: 6px;
+            font-size: 22px;
+        }
+
+        .inline-form {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .inline-form select {
+            min-width: 150px;
+        }
+
+        .validation-errors {
+            margin-bottom: 16px;
+            padding: 12px 12px 12px 32px;
+            border-radius: 8px;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        @media print {
+            .sidebar,
+            .topbar,
+            .no-print {
+                display: none !important;
+            }
+
+            .app-layout,
+            .main-content,
+            main {
+                display: block;
+                width: 100%;
+                min-height: 0;
+                padding: 0;
+            }
+
+            .content-card {
+                border: 0;
+            }
+        }
+
         @media (max-width: 768px) {
             .sidebar {
                 width: 200px;
@@ -161,6 +303,19 @@
         </header>
 
         <main>
+            @if (session('success'))
+                <div class="notice" role="status">{{ session('success') }}</div>
+            @endif
+            @if (session('error'))
+                <div class="notice notice-error" role="alert">{{ session('error') }}</div>
+            @endif
+            @if ($errors->any())
+                <ul class="validation-errors" role="alert">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            @endif
             @yield('content')
         </main>
 

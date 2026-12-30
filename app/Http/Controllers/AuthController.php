@@ -15,6 +15,7 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
+    // Login menggunakan username atau email dan password
     public function login(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -25,7 +26,10 @@ class AuthController extends Controller
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $field = filter_var($validated['login'], FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $field = filter_var($validated['login'], FILTER_VALIDATE_EMAIL)
+            ? 'email'
+            : 'username';
+
         $credentials = [
             $field => $validated['login'],
             'password' => $validated['password'],
@@ -36,6 +40,7 @@ class AuthController extends Controller
             $request->session()->regenerate();
 
             $role = Auth::user()->role;
+
             if ($role === 'kasir') {
                 return redirect()->intended(route('transaksi.index'));
             }
@@ -44,22 +49,30 @@ class AuthController extends Controller
         }
 
         return back()
-            ->withErrors(['login' => 'Username/email atau kata sandi salah, atau akun nonaktif.'])
+            ->withErrors([
+                'login' => 'Username/email atau kata sandi salah, atau akun nonaktif.',
+            ])
             ->onlyInput('login');
     }
 
+    // Login khusus Admin Kasir
     public function loginAdmin(Request $request): RedirectResponse
     {
         return $this->loginAsRole($request, 'user@klinik.com', 'admin');
     }
 
+    // Login khusus Petugas Kasir
     public function loginKasir(Request $request): RedirectResponse
     {
         return $this->loginAsRole($request, 'kasir@klinik.com', 'kasir');
     }
 
-    private function loginAsRole(Request $request, string $email, string $role): RedirectResponse
-    {
+    // Proses login berdasarkan peran
+    private function loginAsRole(
+        Request $request,
+        string $email,
+        string $role
+    ): RedirectResponse {
         $user = User::query()
             ->where('email', $email)
             ->where('role', $role)
@@ -78,12 +91,15 @@ class AuthController extends Controller
         return redirect()->intended(route('dashboard'));
     }
 
+    // Logout
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
+
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('success', 'Anda telah berhasil keluar.');
+        return redirect()->route('login')
+            ->with('success', 'Anda telah berhasil keluar.');
     }
 }

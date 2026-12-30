@@ -107,6 +107,17 @@ class PasienController extends Controller
 
     public function destroy(Pasien $pasien): RedirectResponse
     {
+        if (
+            $pasien->rekamMedis()->exists()
+            || $pasien->transaksi()->exists()
+            || $pasien->suratKeteranganSehat()->exists()
+            || $pasien->antrean()->exists()
+            || $pasien->dokumenTerbit()->exists()
+            || $pasien->resep()->exists()
+        ) {
+            return back()->with('error', 'Pasien yang sudah memiliki riwayat klinis atau transaksi tidak dapat dihapus.');
+        }
+
         $nama = $pasien->nama_pasien;
         $pasien->delete();
 
@@ -118,7 +129,7 @@ class PasienController extends Controller
     {
         $year = now()->format('Y');
         $prefix = "RM-{$year}-";
-        $last = Pasien::where('no_rm', 'like', $prefix . '%')->orderByDesc('id')->value('no_rm');
+        $last = Pasien::where('no_rm', 'like', $prefix.'%')->orderByDesc('id')->value('no_rm');
 
         $seq = 1;
         if ($last) {
@@ -126,6 +137,6 @@ class PasienController extends Controller
             $seq = ((int) end($parts)) + 1;
         }
 
-        return $prefix . str_pad((string) $seq, 5, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 5, '0', STR_PAD_LEFT);
     }
 }

@@ -15,7 +15,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::updateOrCreate([
+        User::firstOrCreate([
             'email' => 'user@klinik.com',
         ], [
             'name' => 'Admin Kasir',
@@ -26,7 +26,7 @@ class DatabaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        User::updateOrCreate([
+        User::firstOrCreate([
             'email' => 'kasir@klinik.com',
         ], [
             'name' => 'Petugas Kasir',

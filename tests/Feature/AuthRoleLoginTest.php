@@ -3,74 +3,78 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AuthRoleLoginTest extends TestCase
 {
-    public function test_admin_login_authenticates_the_admin_account(): void
+    use RefreshDatabase;
+
+    public function test_kasir_can_login_with_email_and_password(): void
     {
-        $this->createUsersTable();
-        $admin = User::factory()->create([
-            'name' => 'Admin Kasir',
-            'username' => 'admin',
-            'email' => 'user@klinik.com',
-            'role' => 'admin',
-            'is_active' => true,
-        ]);
-        User::factory()->create([
-            'name' => 'Petugas Kasir',
-            'username' => 'kasir',
+        $kasir = User::factory()->create([
             'email' => 'kasir@klinik.com',
+            'username' => 'kasir',
+            'password' => 'password',
             'role' => 'kasir',
-            'is_active' => true,
         ]);
 
-        $response = $this->post(route('login.admin'));
+        $response = $this->post(route('login.attempt'), [
+            'login' => 'kasir@klinik.com',
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect(route('transaksi.index'));
+        $this->assertAuthenticatedAs($kasir);
+    }
+
+    public function test_database_seeder_creates_the_default_kasir_login(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $kasir = User::where('email', 'kasir@klinik.com')->firstOrFail();
+
+        $this->assertSame('kasir', $kasir->role);
+        $this->assertTrue(Hash::check('password', $kasir->password));
+
+        $this->post(route('login.attempt'), [
+            'login' => 'kasir@klinik.com',
+            'password' => 'password',
+        ])->assertRedirect(route('transaksi.index'));
+        $this->assertAuthenticatedAs($kasir);
+    }
+
+    public function test_admin_is_redirected_to_dashboard_after_login(): void
+    {
+        $admin = User::factory()->create([
+            'username' => 'admin',
+            'role' => 'admin',
+        ]);
+
+        $response = $this->post(route('login.attempt'), [
+            'login' => 'admin',
+            'password' => 'password',
+        ]);
 
         $response->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($admin);
     }
 
-    public function test_kasir_login_authenticates_the_kasir_account(): void
+    public function test_inactive_kasir_cannot_login(): void
     {
-        $this->createUsersTable();
         User::factory()->create([
-            'name' => 'Admin Kasir',
-            'username' => 'admin',
-            'email' => 'user@klinik.com',
-            'role' => 'admin',
-            'is_active' => true,
-        ]);
-        $kasir = User::factory()->create([
-            'name' => 'Petugas Kasir',
-            'username' => 'kasir',
             'email' => 'kasir@klinik.com',
             'role' => 'kasir',
-            'is_active' => true,
+            'is_active' => false,
         ]);
 
-        $response = $this->post(route('login.kasir'));
+        $response = $this->post(route('login.attempt'), [
+            'login' => 'kasir@klinik.com',
+            'password' => 'password',
+        ]);
 
-        $response->assertRedirect(route('dashboard'));
-        $this->assertAuthenticatedAs($kasir);
-    }
-
-    private function createUsersTable(): void
-    {
-        Schema::create('users', function (Blueprint $table) {
-            $table->id();
-            $table->string('name');
-            $table->string('username')->nullable();
-            $table->string('email')->unique();
-            $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
-            $table->string('role')->default('kasir');
-            $table->string('jabatan')->nullable();
-            $table->boolean('is_active')->default(true);
-            $table->rememberToken();
-            $table->timestamps();
-        });
+        $response->assertSessionHasErrors('login');
+        $this->assertGuest();
     }
 }

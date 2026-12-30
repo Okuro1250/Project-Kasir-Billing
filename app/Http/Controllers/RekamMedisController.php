@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Antrian;
 use App\Models\DetailTransaksi;
 use App\Models\Diskon;
 use App\Models\Layanan;
@@ -14,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class RekamMedisController extends Controller
@@ -63,17 +65,42 @@ class RekamMedisController extends Controller
             'buat_sks' => ['nullable', 'boolean'],
             'keperluan_sks' => ['nullable', 'string', 'max:160'],
             'layanan_ids' => ['nullable', 'array'],
-            'layanan_ids.*' => ['exists:layanan,id'],
+            'layanan_ids.*' => ['distinct', 'exists:layanan,id'],
         ]);
 
         $rm = DB::transaction(function () use ($validated, $request) {
             $pasien = Pasien::findOrFail($validated['pasien_id']);
             $verifikasiDiskon = $request->boolean('status_verifikasi_diskon', $pasien->isWargaUnisa());
+            $selectedIds = $validated['layanan_ids'] ?? [];
+            $layananList = Layanan::query()
+                ->whereIn('id', $selectedIds)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
-            $prefix = 'KJ-' . now()->format('ymd') . '-';
-            $last = RekamMedis::where('no_kunjungan', 'like', $prefix . '%')->orderByDesc('id')->value('no_kunjungan');
+            if ($layananList->count() !== count($selectedIds)) {
+                throw ValidationException::withMessages([
+                    'layanan_ids' => 'Salah satu layanan yang dipilih tidak lagi tersedia.',
+                ]);
+            }
+
+            foreach ($layananList as $layanan) {
+                if (! $layanan->is_active) {
+                    throw ValidationException::withMessages([
+                        'layanan_ids' => "Layanan {$layanan->nama_layanan} tidak aktif.",
+                    ]);
+                }
+                if ($layanan->jenis_item === 'obat' && $layanan->stok !== null && $layanan->stok < 1) {
+                    throw ValidationException::withMessages([
+                        'layanan_ids' => "Stok {$layanan->nama_layanan} tidak mencukupi.",
+                    ]);
+                }
+            }
+
+            $prefix = 'KJ-'.now()->format('ymd').'-';
+            $last = RekamMedis::where('no_kunjungan', 'like', $prefix.'%')->orderByDesc('id')->value('no_kunjungan');
             $seq = $last ? ((int) explode('-', $last)[2]) + 1 : 1;
-            $noKunjungan = $prefix . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+            $noKunjungan = $prefix.str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
 
             $rm = RekamMedis::create([
                 'no_kunjungan' => $noKunjungan,
@@ -90,6 +117,15 @@ class RekamMedisController extends Controller
                 'golongan_darah' => $validated['golongan_darah'] ?? null,
                 'status_verifikasi_diskon' => $verifikasiDiskon,
             ]);
+
+            $antrian = Antrian::createForPatient(
+                $pasien,
+                $rm->poli_tujuan,
+                $rm,
+                Auth::user(),
+                'rme',
+                "Kunjungan {$rm->no_kunjungan}",
+            );
 
             $transaksi = null;
             if ($request->boolean('buat_tagihan', true)) {
@@ -109,6 +145,7 @@ class RekamMedisController extends Controller
                     'kode_transaksi' => Transaksi::generateKode(),
                     'pasien_id' => $pasien->id,
                     'rekam_medis_id' => $rm->id,
+                    'antrian_id' => $antrian->id,
                     'user_id' => Auth::id(),
                     'diskon_id' => $diskonId,
                     'tanggal_transaksi' => now(),
@@ -116,12 +153,8 @@ class RekamMedisController extends Controller
                     'catatan' => "RME {$rm->no_kunjungan} - {$rm->poli_tujuan}",
                 ]);
 
-                $selectedIds = $validated['layanan_ids'] ?? [];
                 foreach ($selectedIds as $layananId) {
-                    $layanan = Layanan::find($layananId);
-                    if (! $layanan) {
-                        continue;
-                    }
+                    $layanan = $layananList[$layananId];
 
                     DetailTransaksi::create([
                         'transaksi_id' => $transaksi->id,
@@ -136,7 +169,7 @@ class RekamMedisController extends Controller
 
                     if ($layanan->jenis_item === 'obat' && $layanan->stok !== null) {
                         $sebelum = $layanan->stok;
-                        $sesudah = max(0, $sebelum - 1);
+                        $sesudah = $sebelum - 1;
                         $layanan->update(['stok' => $sesudah]);
                         ObatLog::create([
                             'layanan_id' => $layanan->id,

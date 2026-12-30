@@ -42,6 +42,11 @@ class Layanan extends Model
         return $this->hasMany(ObatLog::class);
     }
 
+    public function resep(): HasMany
+    {
+        return $this->hasMany(RmeItemResep::class);
+    }
+
     public function getJenisLabelAttribute(): string
     {
         return match ($this->jenis_item) {

@@ -4,14 +4,33 @@ namespace App\Http\Controllers;
 
 use App\Models\MetodePembayaran;
 use App\Models\Pembayaran;
+use App\Models\PembayaranAntrian;
+use App\Models\PembayaranRme;
 use App\Models\Transaksi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class PembayaranController extends Controller
 {
+    public function index(Request $request): View
+    {
+        $q = trim((string) $request->query('q', ''));
+        $pembayaran = Pembayaran::with(['transaksi.pasien', 'metodePembayaran', 'kasir'])
+            ->when($q !== '', fn ($query) => $query
+                ->where('kode_pembayaran', 'like', "%{$q}%")
+                ->orWhereHas('transaksi', fn ($transaksi) => $transaksi
+                    ->where('kode_transaksi', 'like', "%{$q}%")
+                    ->orWhereHas('pasien', fn ($pasien) => $pasien->where('nama_pasien', 'like', "%{$q}%"))))
+            ->orderByDesc('tanggal_pembayaran')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('pembayaran.index', compact('pembayaran', 'q'));
+    }
+
     /**
      * Proses & verifikasi pembayaran tunai, non-tunai, cicilan, atau klaim gratis DSM (FR-02, UC-06, UC-07, UC-08).
      */
@@ -31,7 +50,7 @@ class PembayaranController extends Controller
             'nominal_bayar.required' => 'Masukkan nominal pembayaran.',
         ]);
 
-        $metode = MetodePembayaran::findOrFail($validated['metode_pembayaran_id']);
+        $metode = MetodePembayaran::where('is_active', true)->findOrFail($validated['metode_pembayaran_id']);
         $nominalBayar = round((float) $validated['nominal_bayar'], 2);
 
         $errorMsg = null;
@@ -48,11 +67,13 @@ class PembayaranController extends Controller
             } else {
                 if ($nominalBayar <= 0) {
                     $errorMsg = 'Nominal pembayaran harus lebih dari Rp 0 untuk tagihan berbayar.';
+
                     return null;
                 }
 
                 if ($sisa <= 0) {
                     $errorMsg = 'Tagihan ini sudah lunas dan tidak memiliki sisa tunggakan.';
+
                     return null;
                 }
 
@@ -61,7 +82,8 @@ class PembayaranController extends Controller
                     $nominalDiterapkan = $sisa;
                     $kembalian = $metode->kode === 'tunai' ? round($nominalBayar - $sisa, 2) : 0.0;
                     if ($metode->kode !== 'tunai' && $nominalBayar > $sisa) {
-                        $errorMsg = 'Untuk pembayaran non-tunai, nominal tidak boleh melebihi sisa tagihan (Rp ' . number_format($sisa, 0, ',', '.') . ').';
+                        $errorMsg = 'Untuk pembayaran non-tunai, nominal tidak boleh melebihi sisa tagihan (Rp '.number_format($sisa, 0, ',', '.').').';
+
                         return null;
                     }
                 } else {
@@ -77,6 +99,7 @@ class PembayaranController extends Controller
                 'metode_pembayaran_id' => $metode->id,
                 'user_id' => Auth::id(),
                 'tanggal_pembayaran' => now(),
+                'nominal_pembayaran' => $nominalBayar,
                 'nominal_bayar' => $nominalBayar,
                 'nominal_diterapkan' => $nominalDiterapkan,
                 'kembalian' => $kembalian,
@@ -84,6 +107,24 @@ class PembayaranController extends Controller
                 'status_pembayaran' => 'berhasil',
                 'keterangan' => $validated['keterangan'] ?? null,
             ]);
+
+            if ($transaksi->antrian_id) {
+                PembayaranAntrian::create([
+                    'pembayaran_id' => $pay->id,
+                    'antrian_id' => $transaksi->antrian_id,
+                    'transaksi_id' => $transaksi->id,
+                    'nominal_terkait' => $nominalDiterapkan,
+                ]);
+            }
+
+            if ($transaksi->rekam_medis_id) {
+                PembayaranRme::create([
+                    'pembayaran_id' => $pay->id,
+                    'rekam_medis_id' => $transaksi->rekam_medis_id,
+                    'transaksi_id' => $transaksi->id,
+                    'nominal_terkait' => $nominalDiterapkan,
+                ]);
+            }
 
             $transaksi->hitungUlangTotal();
 
@@ -97,10 +138,10 @@ class PembayaranController extends Controller
         $transaksi->refresh();
         $pesan = "Pembayaran {$pembayaran->kode_pembayaran} ({$metode->nama_metode}) berhasil diverifikasi.";
         if ((float) $pembayaran->kembalian > 0) {
-            $pesan .= ' Kembalian: Rp ' . number_format((float) $pembayaran->kembalian, 0, ',', '.') . '.';
+            $pesan .= ' Kembalian: Rp '.number_format((float) $pembayaran->kembalian, 0, ',', '.').'.';
         }
         if ($transaksi->status_pembayaran === 'dibayar_sebagian') {
-            $pesan .= ' Sisa tunggakan: Rp ' . number_format((float) $transaksi->sisa_tunggakan, 0, ',', '.') . '.';
+            $pesan .= ' Sisa tunggakan: Rp '.number_format((float) $transaksi->sisa_tunggakan, 0, ',', '.').'.';
         }
 
         return redirect()->route('transaksi.index', ['selected' => $transaksi->id, 'semua' => 1])

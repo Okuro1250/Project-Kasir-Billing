@@ -9,6 +9,7 @@ use App\Models\Pembayaran;
 use App\Models\Transaksi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -31,7 +32,7 @@ class LaporanController extends Controller
     public function exportCsv(Request $request): StreamedResponse
     {
         $data = $this->buildReportData($request);
-        $filename = 'laporan-klinik-dsm-' . $data['dari'] . '-sd-' . $data['sampai'] . '.csv';
+        $filename = 'laporan-klinik-dsm-'.$data['dari'].'-sd-'.$data['sampai'].'.csv';
 
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
@@ -39,9 +40,9 @@ class LaporanController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
 
             fputcsv($out, ['LAPORAN KEUANGAN & TRANSAKSI KLINIK DSM UNISA']);
-            fputcsv($out, ['Periode', $data['dari'] . ' s.d. ' . $data['sampai']]);
-            fputcsv($out, ['Total Pemasukan Terverifikasi', 'Rp ' . number_format($data['totalPemasukan'], 0, ',', '.')]);
-            fputcsv($out, ['Total Tunggakan Pasien', 'Rp ' . number_format($data['totalTunggakan'], 0, ',', '.')]);
+            fputcsv($out, ['Periode', $data['dari'].' s.d. '.$data['sampai']]);
+            fputcsv($out, ['Total Pemasukan Terverifikasi', 'Rp '.number_format($data['totalPemasukan'], 0, ',', '.')]);
+            fputcsv($out, ['Total Tunggakan Pasien', 'Rp '.number_format($data['totalTunggakan'], 0, ',', '.')]);
             fputcsv($out, []);
 
             fputcsv($out, [
@@ -81,7 +82,15 @@ class LaporanController extends Controller
 
     private function buildReportData(Request $request): array
     {
-        $periode = $request->query('periode', 'bulanan');
+        $validated = $request->validate([
+            'periode' => ['nullable', Rule::in(['harian', 'mingguan', 'bulanan', 'triwulan', 'custom'])],
+            'dari' => ['nullable', 'date'],
+            'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
+            'status' => ['nullable', Rule::in(['belum_dibayar', 'dibayar_sebagian', 'lunas'])],
+            'metode_id' => ['nullable', 'integer', 'exists:metode_pembayaran,id'],
+            'jenis_layanan' => ['nullable', Rule::in(['konsultasi', 'tindakan', 'obat', 'sks'])],
+        ]);
+        $periode = $validated['periode'] ?? 'bulanan';
         $today = Carbon::today();
 
         [$defaultDari, $defaultSampai] = match ($periode) {
@@ -89,17 +98,17 @@ class LaporanController extends Controller
             'mingguan' => [$today->copy()->startOfWeek()->toDateString(), $today->copy()->endOfWeek()->toDateString()],
             'triwulan' => [$today->copy()->subMonths(2)->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()],
             'custom' => [
-                $request->query('dari', $today->copy()->startOfMonth()->toDateString()),
-                $request->query('sampai', $today->toDateString()),
+                $validated['dari'] ?? $today->copy()->startOfMonth()->toDateString(),
+                $validated['sampai'] ?? $today->toDateString(),
             ],
             default => [$today->copy()->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()],
         };
 
         $dari = $defaultDari;
         $sampai = $defaultSampai;
-        $status = trim((string) $request->query('status', ''));
-        $metodeId = $request->query('metode_id');
-        $jenisLayanan = trim((string) $request->query('jenis_layanan', ''));
+        $status = $validated['status'] ?? '';
+        $metodeId = $validated['metode_id'] ?? null;
+        $jenisLayanan = $validated['jenis_layanan'] ?? '';
 
         $startDt = Carbon::parse($dari)->startOfDay();
         $endDt = Carbon::parse($sampai)->endOfDay();

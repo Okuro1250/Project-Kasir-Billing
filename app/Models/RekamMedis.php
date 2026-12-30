@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class RekamMedis extends Model
@@ -55,5 +56,20 @@ class RekamMedis extends Model
     public function suratKeteranganSehat(): HasOne
     {
         return $this->hasOne(SuratKeteranganSehat::class);
+    }
+
+    public function antrean(): HasOne
+    {
+        return $this->hasOne(Antrian::class);
+    }
+
+    public function resep(): HasMany
+    {
+        return $this->hasMany(RmeResep::class);
+    }
+
+    public function pembayaranRme(): HasMany
+    {
+        return $this->hasMany(PembayaranRme::class);
     }
 }

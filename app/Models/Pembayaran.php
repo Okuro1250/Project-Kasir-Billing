@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Pembayaran extends Model
 {
@@ -18,6 +19,7 @@ class Pembayaran extends Model
         'metode_pembayaran_id',
         'user_id',
         'tanggal_pembayaran',
+        'nominal_pembayaran',
         'nominal_bayar',
         'nominal_diterapkan',
         'kembalian',
@@ -30,6 +32,7 @@ class Pembayaran extends Model
     {
         return [
             'tanggal_pembayaran' => 'datetime',
+            'nominal_pembayaran' => 'decimal:2',
             'nominal_bayar' => 'decimal:2',
             'nominal_diterapkan' => 'decimal:2',
             'kembalian' => 'decimal:2',
@@ -51,10 +54,20 @@ class Pembayaran extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function pembayaranAntrian(): HasOne
+    {
+        return $this->hasOne(PembayaranAntrian::class);
+    }
+
+    public function pembayaranRme(): HasOne
+    {
+        return $this->hasOne(PembayaranRme::class);
+    }
+
     public static function generateKode(): string
     {
-        $prefix = 'PAY-' . now()->format('ymd') . '-';
-        $last = self::where('kode_pembayaran', 'like', $prefix . '%')
+        $prefix = 'PAY-'.now()->format('ymd').'-';
+        $last = self::where('kode_pembayaran', 'like', $prefix.'%')
             ->orderByDesc('id')
             ->value('kode_pembayaran');
 
@@ -64,6 +77,6 @@ class Pembayaran extends Model
             $seq = ((int) end($parts)) + 1;
         }
 
-        return $prefix . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
     }
 }

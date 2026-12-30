@@ -9,6 +9,7 @@ use App\Models\Transaksi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class SksController extends Controller
@@ -67,6 +68,28 @@ class SksController extends Controller
             'keterangan' => ['nullable', 'string', 'max:500'],
             'status_validasi' => ['required', 'in:menunggu,tervalidasi'],
         ]);
+
+        if (
+            ! empty($validated['rekam_medis_id'])
+            && ! RekamMedis::where('pasien_id', $validated['pasien_id'])
+                ->whereKey($validated['rekam_medis_id'])
+                ->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'rekam_medis_id' => 'Kunjungan yang dipilih bukan milik pasien tersebut.',
+            ]);
+        }
+
+        if (
+            ! empty($validated['transaksi_id'])
+            && ! Transaksi::where('pasien_id', $validated['pasien_id'])
+                ->whereKey($validated['transaksi_id'])
+                ->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'transaksi_id' => 'Transaksi yang dipilih bukan milik pasien tersebut.',
+            ]);
+        }
 
         $validated['user_id'] = Auth::id();
         $sks = SuratKeteranganSehat::create($validated);

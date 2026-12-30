@@ -46,13 +46,28 @@ class Pasien extends Model
         return $this->hasMany(SuratKeteranganSehat::class);
     }
 
+    public function antrean(): HasMany
+    {
+        return $this->hasMany(Antrian::class);
+    }
+
+    public function resep(): HasMany
+    {
+        return $this->hasMany(RmeResep::class);
+    }
+
+    public function dokumenTerbit(): HasMany
+    {
+        return $this->hasMany(DokumenTerbit::class);
+    }
+
     public function getInisialAttribute(): string
     {
         $parts = preg_split('/\s+/', trim($this->nama_pasien));
         $first = strtoupper(mb_substr($parts[0] ?? 'P', 0, 1));
         $second = strtoupper(mb_substr($parts[1] ?? '', 0, 1));
 
-        return $first . $second;
+        return $first.$second;
     }
 
     public function getStatusWargaLabelAttribute(): string
