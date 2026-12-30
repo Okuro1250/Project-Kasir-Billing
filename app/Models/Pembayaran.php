@@ -16,6 +16,7 @@ class Pembayaran extends Model
         'kode_pembayaran',
         'transaksi_id',
         'metode_pembayaran_id',
+        'nominal_pembayaran',
         'user_id',
         'tanggal_pembayaran',
         'nominal_bayar',
@@ -30,6 +31,7 @@ class Pembayaran extends Model
     {
         return [
             'tanggal_pembayaran' => 'datetime',
+            'nominal_pembayaran' => 'decimal:2',
             'nominal_bayar' => 'decimal:2',
             'nominal_diterapkan' => 'decimal:2',
             'kembalian' => 'decimal:2',
@@ -53,8 +55,8 @@ class Pembayaran extends Model
 
     public static function generateKode(): string
     {
-        $prefix = 'PAY-' . now()->format('ymd') . '-';
-        $last = self::where('kode_pembayaran', 'like', $prefix . '%')
+        $prefix = 'PAY-'.now()->format('ymd').'-';
+        $last = self::where('kode_pembayaran', 'like', $prefix.'%')
             ->orderByDesc('id')
             ->value('kode_pembayaran');
 
@@ -64,6 +66,6 @@ class Pembayaran extends Model
             $seq = ((int) end($parts)) + 1;
         }
 
-        return $prefix . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
     }
 }

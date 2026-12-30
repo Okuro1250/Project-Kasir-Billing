@@ -16,10 +16,13 @@ class Transaksi extends Model
 
     protected $fillable = [
         'kode_transaksi',
+        'id_rme',
         'pasien_id',
         'rekam_medis_id',
         'user_id',
         'diskon_id',
+        'total_bayar',
+        'total_pendapatan',
         'tanggal_transaksi',
         'subtotal_biaya',
         'nominal_diskon',
@@ -34,6 +37,10 @@ class Transaksi extends Model
     {
         return [
             'tanggal_transaksi' => 'datetime',
+            'diskon_id' => 'integer',
+            'id_rme' => 'integer',
+            'total_bayar' => 'decimal:2',
+            'total_pendapatan' => 'decimal:2',
             'subtotal_biaya' => 'decimal:2',
             'nominal_diskon' => 'decimal:2',
             'total_biaya' => 'decimal:2',
@@ -153,8 +160,8 @@ class Transaksi extends Model
 
     public static function generateKode(): string
     {
-        $prefix = 'TRX-' . now()->format('ymd') . '-';
-        $last = self::where('kode_transaksi', 'like', $prefix . '%')
+        $prefix = 'TRX-'.now()->format('ymd').'-';
+        $last = self::where('kode_transaksi', 'like', $prefix.'%')
             ->orderByDesc('id')
             ->value('kode_transaksi');
 
@@ -164,6 +171,6 @@ class Transaksi extends Model
             $seq = ((int) end($parts)) + 1;
         }
 
-        return $prefix . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
     }
 }

@@ -2,92 +2,118 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Layanan;
-use App\Models\Pasien;
-use App\Models\Pembayaran;
-use App\Models\SuratKeteranganSehat;
-use App\Models\Transaksi;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $todayStart = Carbon::today();
-        $todayEnd = Carbon::today()->endOfDay();
-        $monthStart = Carbon::now()->startOfMonth();
-        $monthEnd = Carbon::now()->endOfMonth();
-
-        $pemasukanHariIni = (float) Pembayaran::where('status_pembayaran', 'berhasil')
-            ->whereBetween('tanggal_pembayaran', [$todayStart, $todayEnd])
-            ->sum('nominal_diterapkan');
-
-        $pemasukanBulanIni = (float) Pembayaran::where('status_pembayaran', 'berhasil')
-            ->whereBetween('tanggal_pembayaran', [$monthStart, $monthEnd])
-            ->sum('nominal_diterapkan');
-
-        $transaksiHariIni = Transaksi::whereBetween('tanggal_transaksi', [$todayStart, $todayEnd])->count();
-        $transaksiLunasHariIni = Transaksi::whereBetween('tanggal_transaksi', [$todayStart, $todayEnd])
-            ->where('status_pembayaran', 'lunas')->count();
-
-        $menungguCount = Transaksi::whereIn('status_pembayaran', ['belum_dibayar', 'dibayar_sebagian'])->count();
-        $totalTunggakan = (float) Transaksi::whereIn('status_pembayaran', ['belum_dibayar', 'dibayar_sebagian'])
-            ->sum('sisa_tunggakan');
-
-        $totalPasien = Pasien::count();
-        $sksMenunggu = SuratKeteranganSehat::where('status_validasi', 'menunggu')->count();
-        $obatMenipis = Layanan::where('jenis_item', 'obat')
-            ->where('is_active', true)
-            ->whereNotNull('stok')
-            ->where('stok', '<=', 20)
-            ->orderBy('stok')
-            ->get();
-
-        // Grafik pemasukan 7 hari terakhir (kompatibel SQLite & MySQL)
-        $chartLabels = [];
-        $chartValues = [];
-        $start7 = Carbon::today()->subDays(6);
-        $pembayaran7 = Pembayaran::where('status_pembayaran', 'berhasil')
-            ->whereBetween('tanggal_pembayaran', [$start7, $todayEnd])
-            ->get();
-
-        for ($i = 6; $i >= 0; $i--) {
-            $day = Carbon::today()->subDays($i);
-            $dayKey = $day->format('Y-m-d');
-            $chartLabels[] = $day->translatedFormat('d M');
-            $chartValues[] = (float) $pembayaran7
-                ->filter(fn ($p) => $p->tanggal_pembayaran->format('Y-m-d') === $dayKey)
-                ->sum('nominal_diterapkan');
-        }
-
-        // Breakdown status transaksi
-        $statusCounts = [
-            'Lunas' => Transaksi::where('status_pembayaran', 'lunas')->count(),
-            'Dibayar sebagian' => Transaksi::where('status_pembayaran', 'dibayar_sebagian')->count(),
-            'Menunggu' => Transaksi::where('status_pembayaran', 'belum_dibayar')->count(),
+        $today = Carbon::parse(DB::selectOne('SELECT CURDATE() AS today')->today);
+        $filterOptions = [
+            'tahun_ini' => 'Tahun ini',
+            'bulan_ini' => 'Bulan ini',
+            'hari_ini' => 'Hari ini',
         ];
+        $requestedFilter = $request->query('filter');
+        $filter = is_string($requestedFilter) && array_key_exists($requestedFilter, $filterOptions)
+            ? $requestedFilter
+            : 'tahun_ini';
 
-        $transaksiTerbaru = Transaksi::with(['pasien', 'kasir'])
-            ->orderByDesc('tanggal_transaksi')
-            ->orderByDesc('id')
-            ->limit(6)
-            ->get();
+        [$startDate, $endDate, $bucketExpression, $chartTitle, $periodCaption] = match ($filter) {
+            'bulan_ini' => [
+                $today->copy()->startOfMonth(),
+                $today->copy()->addDay(),
+                "DATE_FORMAT(tanggal_pembayaran, '%Y-%m-%d')",
+                'Pemasukan harian bulan ini',
+                $today->locale('id')->translatedFormat('F Y'),
+            ],
+            'hari_ini' => [
+                $today->copy(),
+                $today->copy()->addDay(),
+                'HOUR(tanggal_pembayaran)',
+                'Pemasukan per jam hari ini',
+                $today->locale('id')->translatedFormat('d F Y'),
+            ],
+            default => [
+                $today->copy()->startOfYear(),
+                $today->copy()->addDay(),
+                "DATE_FORMAT(tanggal_pembayaran, '%Y-%m')",
+                'Pemasukan bulanan tahun ini',
+                'Januari – Desember '.$today->year,
+            ],
+        };
+
+        $paymentRows = DB::table('pembayaran')
+            ->whereIn('status_pembayaran', ['lunas', 'berhasil'])
+            ->where('tanggal_pembayaran', '>=', $startDate)
+            ->where('tanggal_pembayaran', '<', $endDate)
+            ->selectRaw($bucketExpression.' AS periode')
+            ->selectRaw('COUNT(*) AS jumlah_pembayaran')
+            ->selectRaw('SUM(nominal_pembayaran) AS total_pemasukan')
+            ->groupByRaw($bucketExpression)
+            ->orderByRaw('MIN(tanggal_pembayaran)')
+            ->get()
+            ->keyBy('periode');
+
+        $bucketDefinitions = match ($filter) {
+            'bulan_ini' => collect(range(0, $today->day - 1))
+                ->map(function (int $dayOffset) use ($today): array {
+                    $date = $today->copy()->startOfMonth()->addDays($dayOffset);
+
+                    return [
+                        'key' => $date->toDateString(),
+                        'label' => $date->format('d'),
+                        'description' => $date->locale('id')->translatedFormat('d F Y'),
+                    ];
+                }),
+            'hari_ini' => collect(range(0, 23))
+                ->map(fn (int $hour): array => [
+                    'key' => $hour,
+                    'label' => sprintf('%02d', $hour),
+                    'description' => sprintf('%02d:00–%02d:59', $hour, $hour),
+                ]),
+            default => collect(range(1, 12))
+                ->map(fn (int $month): array => [
+                    'key' => sprintf('%d-%02d', $today->year, $month),
+                    'label' => Carbon::create($today->year, $month, 1)->locale('id')->translatedFormat('M'),
+                    'description' => Carbon::create($today->year, $month, 1)->locale('id')->translatedFormat('F Y'),
+                ]),
+        };
+
+        $chartData = $bucketDefinitions
+            ->map(function (array $bucket) use ($paymentRows): array {
+                $payment = $paymentRows->get($bucket['key']);
+
+                return [
+                    ...$bucket,
+                    'jumlah_pembayaran' => (int) ($payment->jumlah_pembayaran ?? 0),
+                    'total_pemasukan' => (float) ($payment->total_pemasukan ?? 0),
+                ];
+            });
+
+        $maxIncome = max(1, (float) $chartData->max('total_pemasukan'));
+        $chartData = $chartData->map(function (array $bucket) use ($maxIncome): array {
+            $bucket['bar_height'] = $bucket['total_pemasukan'] > 0
+                ? max(4, ($bucket['total_pemasukan'] / $maxIncome) * 100)
+                : 0;
+
+            return $bucket;
+        });
+
+        $totalPemasukan = (float) $chartData->sum('total_pemasukan');
+        $jumlahPembayaran = (int) $chartData->sum('jumlah_pembayaran');
 
         return view('dashboard.index', compact(
-            'pemasukanHariIni',
-            'pemasukanBulanIni',
-            'transaksiHariIni',
-            'transaksiLunasHariIni',
-            'menungguCount',
-            'totalTunggakan',
-            'totalPasien',
-            'sksMenunggu',
-            'obatMenipis',
-            'chartLabels',
-            'chartValues',
-            'statusCounts',
-            'transaksiTerbaru'
+            'chartData',
+            'chartTitle',
+            'filter',
+            'filterOptions',
+            'jumlahPembayaran',
+            'periodCaption',
+            'totalPemasukan'
         ));
     }
 }
