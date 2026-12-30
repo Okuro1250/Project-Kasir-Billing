@@ -7,6 +7,10 @@
     @endif
 
     @if (auth()->user()->role === 'kasir')
+        <a href="{{ route('dokumen-rme.index') }}"
+   class="{{ request()->routeIs('dokumen-rme.*') ? 'active' : '' }}">
+    Dokumen RME
+</a>
         <div class="sidebar-section">OPERASIONAL KASIR</div>
         <a href="{{ route('rekam-medis.index') }}"
            class="{{ request()->routeIs('rekam-medis.*') ? 'active' : '' }}">
@@ -39,6 +43,20 @@
     @endif
 
     @if (auth()->user()->role === 'admin')
+        <a href="{{ route('sks.index') }}"
+   class="{{ request()->routeIs('sks.*') ? 'active' : '' }}">
+    Surat Keterangan Sehat (SKS)
+</a>
+
+<a href="{{ route('dokumen-klinis.index') }}"
+   class="{{ request()->routeIs('dokumen-klinis.*') ? 'active' : '' }}">
+    Surat Rujukan / Dokumen Klinis
+</a>
+
+<a href="{{ route('dokumen-rme.index') }}"
+   class="{{ request()->routeIs('dokumen-rme.*') ? 'active' : '' }}">
+    Dokumen RME
+</a>
         <div class="sidebar-section">ADMINISTRASI KASIR</div>
         <a href="{{ route('riwayat-transaksi.index') }}"
            class="{{ request()->routeIs('riwayat-transaksi.*') ? 'active' : '' }}">
@@ -67,6 +85,15 @@
     @endif
 
     @if (auth()->user()->role === 'petugas_klinik')
+        <a href="{{ route('sks.index') }}"
+   class="{{ request()->routeIs('sks.*') ? 'active' : '' }}">
+    Surat Keterangan Sehat (SKS)
+</a>
+
+<a href="{{ route('dokumen-rme.index') }}"
+   class="{{ request()->routeIs('dokumen-rme.*') ? 'active' : '' }}">
+    Dokumen RME
+</a>
         <div class="sidebar-section">OPERASIONAL KLINIK</div>
         <a href="{{ route('pasien.index') }}"
            class="{{ request()->routeIs('pasien.*') ? 'active' : '' }}">

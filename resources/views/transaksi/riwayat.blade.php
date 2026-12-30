@@ -21,8 +21,9 @@
             <button class="button" type="submit">Filter</button>
         </form>
         <p>
-            <a class="button button-secondary" href="{{ route('laporan.index') }}">Laporan</a>
-        </p>
+    <a class="button" href="{{ route('transaksi.index') }}">+ Tambah Transaksi</a>
+
+    <a class="button button-secondary" href="{{ route('laporan.index') }}">Laporan</a></p>
         <div class="table-wrap">
             <table>
                 <thead><tr><th>Kode</th><th>Tanggal</th><th>Pasien</th><th>Kasir</th><th>Status</th><th>Total</th><th>Aksi</th></tr></thead>

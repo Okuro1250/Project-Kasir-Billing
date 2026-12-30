@@ -47,7 +47,6 @@ Route::middleware('auth')->group(function () {
     // Halaman khusus Kasir
     Route::middleware('role:kasir')->group(function () {
         Route::get('/tagihan', [TransaksiController::class, 'index'])->name('tagihan.index');
-        Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
         Route::get('/bukti-pembayaran', [PembayaranController::class, 'index'])->name('bukti-pembayaran.index');
     });
 
@@ -140,7 +139,8 @@ Route::middleware('auth')->group(function () {
 
     // Kasir & Billing POS
     Route::middleware('role:admin,kasir')->group(function () {
-        Route::post('transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
+    Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
+    Route::post('/transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
         Route::post('transaksi/{transaksi}/item', [TransaksiController::class, 'tambahItem'])
             ->whereNumber('transaksi')
             ->name('transaksi.item.store');
