@@ -7,12 +7,17 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 class Transaksi extends Model
 {
     use HasFactory;
 
     protected $table = 'transaksi';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
 
     protected $fillable = [
         'kode_transaksi',
@@ -27,6 +32,8 @@ class Transaksi extends Model
         'subtotal_biaya',
         'nominal_diskon',
         'total_biaya',
+        'total_diskon',
+        'total_akhir',
         'total_dibayar',
         'sisa_tunggakan',
         'status_pembayaran',
@@ -37,16 +44,25 @@ class Transaksi extends Model
     {
         return [
             'tanggal_transaksi' => 'datetime',
-            'diskon_id' => 'integer',
-            'id_rme' => 'integer',
             'total_bayar' => 'decimal:2',
             'total_pendapatan' => 'decimal:2',
             'subtotal_biaya' => 'decimal:2',
             'nominal_diskon' => 'decimal:2',
             'total_biaya' => 'decimal:2',
+            'total_diskon' => 'decimal:2',
+            'total_akhir' => 'decimal:2',
             'total_dibayar' => 'decimal:2',
             'sisa_tunggakan' => 'decimal:2',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $transaksi): void {
+            $id = $transaksi->id_transaksi ?: 'TRX-'.Str::ulid();
+            $transaksi->setAttribute('id_transaksi', $id);
+            $transaksi->setAttribute('id', $id);
+        });
     }
 
     public function pasien(): BelongsTo
@@ -126,7 +142,10 @@ class Transaksi extends Model
         $this->update([
             'subtotal_biaya' => $subtotal,
             'nominal_diskon' => $nominalDiskon,
-            'total_biaya' => $totalBiaya,
+            'total_biaya' => $subtotal,
+            'total_diskon' => $nominalDiskon,
+            'total_akhir' => $totalBiaya,
+            'total_bayar' => $totalBiaya,
             'total_dibayar' => $totalDibayar,
             'sisa_tunggakan' => $sisaTunggakan,
             'status_pembayaran' => $status,

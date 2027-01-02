@@ -27,7 +27,7 @@ class MetodePembayaranController extends Controller
         ]);
 
         $validated['kode'] = strtolower($validated['kode']);
-        $validated['icon'] = $validated['icon'] ?: 'bi-wallet2';
+        $validated['icon'] = $validated['icon'] ?? 'bi-wallet2';
         $validated['is_active'] = true;
 
         MetodePembayaran::create($validated);

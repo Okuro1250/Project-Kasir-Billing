@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BantuanController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiskonController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LayananController;
@@ -34,15 +35,17 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    // Dashboard diarahkan ke LaporanController (rekap pemasukan)
-    Route::middleware('role:admin,kasir')->get('/dashboard', [LaporanController::class, 'index'])->name('dashboard');
+    Route::middleware('role:admin,kasir')->get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::middleware('role:kasir')->group(function () {
-        Route::get('/rekam-medis', [NavigationPageController::class, 'rekamMedis'])->name('rekam-medis.index');
-        Route::get('/tagihan', [NavigationPageController::class, 'tagihan'])->name('tagihan.index');
-        Route::get('/transaksi', [NavigationPageController::class, 'transaksi'])->name('transaksi.index');
+        Route::get('/tagihan', [TransaksiController::class, 'index'])->name('tagihan.index');
         Route::get('/bukti-pembayaran', [NavigationPageController::class, 'buktiPembayaran'])->name('bukti-pembayaran.index');
         Route::get('/dokumen-klinis', [NavigationPageController::class, 'dokumenKlinis'])->name('dokumen-klinis.index');
+    });
+
+    Route::middleware('role:admin,kasir,petugas_klinik')->group(function () {
+        Route::get('rekam-medis', [RekamMedisController::class, 'index'])->name('rekam-medis.index');
+        Route::get('rekam-medis/{rekam_medi}', [RekamMedisController::class, 'show'])->whereNumber('rekam_medi')->name('rekam-medis.show');
     });
 
     // Menu Admin Kasir diarahkan ke Controller fitur aslinya
@@ -58,11 +61,14 @@ Route::middleware('auth')->group(function () {
     Route::resource('pasien', PasienController::class);
 
     // Rekam Medis Elektronik Ringkas (UC-01)
-    Route::get('rekam-medis/{rekam_medi}', [RekamMedisController::class, 'show'])->whereNumber('rekam_medi')->name('rekam-medis.show');
     Route::middleware('role:admin,petugas_klinik')->group(function () {
         Route::get('rekam-medis/create', [RekamMedisController::class, 'create'])->name('rekam-medis.create');
         Route::post('rekam-medis', [RekamMedisController::class, 'store'])->name('rekam-medis.store');
         Route::delete('rekam-medis/{rekam_medi}', [RekamMedisController::class, 'destroy'])->whereNumber('rekam_medi')->name('rekam-medis.destroy');
+    });
+
+    Route::middleware('role:admin,kasir')->group(function () {
+        Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
     });
 
     // Surat Keterangan Sehat / SKS (FR-08, FR-09, UC-10)
@@ -77,19 +83,19 @@ Route::middleware('auth')->group(function () {
 
     // Riwayat & Detail Transaksi + Struk (FR-05, FR-06, FR-10, UC-09, UC-13)
     Route::get('riwayat', [TransaksiController::class, 'riwayat'])->name('transaksi.riwayat');
-    Route::get('transaksi/{transaksi}/detail', [TransaksiController::class, 'show'])->whereNumber('transaksi')->name('transaksi.show');
-    Route::get('transaksi/{transaksi}/struk', [TransaksiController::class, 'struk'])->whereNumber('transaksi')->name('transaksi.struk');
+    Route::get('transaksi/{transaksi}/detail', [TransaksiController::class, 'show'])->name('transaksi.show');
+    Route::get('transaksi/{transaksi}/struk', [TransaksiController::class, 'struk'])->name('transaksi.struk');
 
     // Kasir & Billing POS (Admin & Kasir: FR-02, FR-03, FR-04, UC-02..UC-08)
     Route::middleware('role:admin,kasir')->group(function () {
         Route::post('transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
-        Route::post('transaksi/{transaksi}/item', [TransaksiController::class, 'tambahItem'])->whereNumber('transaksi')->name('transaksi.item.store');
-        Route::delete('transaksi/{transaksi}/item/{detail}', [TransaksiController::class, 'hapusItem'])->whereNumber('transaksi')->whereNumber('detail')->name('transaksi.item.destroy');
-        Route::patch('transaksi/{transaksi}/diskon', [TransaksiController::class, 'terapkanDiskon'])->whereNumber('transaksi')->name('transaksi.diskon');
-        Route::delete('transaksi/{transaksi}', [TransaksiController::class, 'destroy'])->whereNumber('transaksi')->name('transaksi.destroy');
+        Route::post('transaksi/{transaksi}/item', [TransaksiController::class, 'tambahItem'])->name('transaksi.item.store');
+        Route::delete('transaksi/{transaksi}/item/{detail}', [TransaksiController::class, 'hapusItem'])->name('transaksi.item.destroy');
+        Route::patch('transaksi/{transaksi}/diskon', [TransaksiController::class, 'terapkanDiskon'])->name('transaksi.diskon');
+        Route::delete('transaksi/{transaksi}', [TransaksiController::class, 'destroy'])->name('transaksi.destroy');
 
-        Route::post('transaksi/{transaksi}/bayar', [PembayaranController::class, 'store'])->whereNumber('transaksi')->name('pembayaran.store');
-        Route::patch('pembayaran/{pembayaran}/batal', [PembayaranController::class, 'batal'])->whereNumber('pembayaran')->name('pembayaran.batal');
+        Route::post('transaksi/{transaksi}/bayar', [PembayaranController::class, 'store'])->name('pembayaran.store');
+        Route::patch('pembayaran/{pembayaran}/batal', [PembayaranController::class, 'batal'])->name('pembayaran.batal');
     });
 
     // Laporan & Export (Admin, Kasir, Petugas Klinik: FR-07, FR-11, UC-12)
@@ -106,8 +112,8 @@ Route::middleware('auth')->group(function () {
 
         Route::get('metode-pembayaran', [MetodePembayaranController::class, 'index'])->name('metode-pembayaran.index');
         Route::post('metode-pembayaran', [MetodePembayaranController::class, 'store'])->name('metode-pembayaran.store');
-        Route::put('metode-pembayaran/{metodePembayaran}', [MetodePembayaranController::class, 'update'])->whereNumber('metodePembayaran')->name('metode-pembayaran.update');
-        Route::delete('metode-pembayaran/{metodePembayaran}', [MetodePembayaranController::class, 'destroy'])->whereNumber('metodePembayaran')->name('metode-pembayaran.destroy');
+        Route::put('metode-pembayaran/{metodePembayaran}', [MetodePembayaranController::class, 'update'])->name('metode-pembayaran.update');
+        Route::delete('metode-pembayaran/{metodePembayaran}', [MetodePembayaranController::class, 'destroy'])->name('metode-pembayaran.destroy');
 
         Route::resource('users', UserController::class)->except(['show']);
     });

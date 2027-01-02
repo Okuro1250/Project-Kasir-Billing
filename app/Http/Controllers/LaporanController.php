@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DetailTransaksi;
 use App\Models\MetodePembayaran;
 use App\Models\Pembayaran;
 use App\Models\Transaksi;
@@ -64,11 +63,11 @@ class LaporanController extends Controller
                     $trx->id_rme ?? '-',
                     '-',
                     '-',
-                    (float) $trx->subtotal_biaya,
-                    (float) $trx->nominal_diskon,
                     (float) $trx->total_biaya,
-                    (float) $trx->total_dibayar,
-                    (float) $trx->sisa_tunggakan,
+                    (float) $trx->total_diskon,
+                    (float) $trx->total_akhir,
+                    (float) $trx->laporan_total_dibayar,
+                    (float) $trx->laporan_sisa_tunggakan,
                     $trx->status_label,
                     $metode ?: '-',
                     '-',
@@ -118,14 +117,10 @@ class LaporanController extends Controller
 
         $transaksi = Transaksi::query()
             ->select('transaksi.*', 'riwayat_transaksi.tanggal_transaksi')
-            ->selectRaw('transaksi.total_bayar AS subtotal_biaya')
-            ->selectRaw('0.00 AS nominal_diskon')
-            ->selectRaw('transaksi.total_bayar AS total_biaya')
-            ->selectRaw('COALESCE(payment_summary.total_dibayar, 0) AS total_dibayar')
+            ->selectRaw('COALESCE(payment_summary.total_dibayar, 0) AS laporan_total_dibayar')
             ->selectRaw(
-                'GREATEST(transaksi.total_bayar - COALESCE(payment_summary.total_dibayar, 0), 0) AS sisa_tunggakan'
+                'GREATEST(transaksi.total_akhir - COALESCE(payment_summary.total_dibayar, 0), 0) AS laporan_sisa_tunggakan'
             )
-            ->selectRaw('COALESCE(payment_summary.status_pembayaran, "belum_dibayar") AS status_pembayaran')
             ->join('riwayat_transaksi', 'riwayat_transaksi.transaksi_id', '=', 'transaksi.id')
             ->leftJoinSub($paymentSummary, 'payment_summary', function ($join) {
                 $join->on('payment_summary.transaksi_id', '=', 'transaksi.id');
@@ -148,11 +143,11 @@ class LaporanController extends Controller
             ->get();
 
         $totalPemasukan = (float) $pembayaranPeriode->sum('nominal_pembayaran');
-        $totalTagihan = (float) $transaksi->sum('total_biaya');
-        $totalDiskon = (float) $transaksi->sum('nominal_diskon');
+        $totalTagihan = (float) $transaksi->sum('total_akhir');
+        $totalDiskon = (float) $transaksi->sum('total_diskon');
         $totalTunggakan = (float) $transaksi
-            ->filter(fn ($t) => (float) $t->sisa_tunggakan > 0)
-            ->sum('sisa_tunggakan');
+            ->filter(fn ($t) => (float) $t->laporan_sisa_tunggakan > 0)
+            ->sum('laporan_sisa_tunggakan');
 
         $rekapMetode = $pembayaranPeriode
             ->groupBy(fn ($p) => $p->metodePembayaran?->nama_metode ?? 'Lainnya')
@@ -173,26 +168,13 @@ class LaporanController extends Controller
             }
         }
 
-        $obatList = DetailTransaksi::query()
-            ->join('db_iventoriobat.obat as obat', 'detail_transaksi.id_obat', '=', 'obat.id')
-            ->where('detail_transaksi.jenis_item', 'obat')
-            ->orderBy('obat.harga_satuan', 'asc')
-            ->select(
-                'detail_transaksi.*',
-                'obat.kode_obat',
-                'obat.nama_obat as nama_obat_master',
-                'obat.harga_satuan as harga_master_obat',
-                'obat.stok'
-            )
-            ->get();
-
         $metodeList = MetodePembayaran::orderBy('id')->get();
-        $tunggakanList = $transaksi->filter(fn ($t) => (float) $t->sisa_tunggakan > 0);
+        $tunggakanList = $transaksi->filter(fn ($t) => (float) $t->laporan_sisa_tunggakan > 0);
 
         return compact(
             'periode', 'dari', 'sampai', 'status', 'metodeId', 'jenisLayanan',
             'transaksi', 'totalPemasukan', 'totalTagihan', 'totalDiskon', 'totalTunggakan',
-            'rekapMetode', 'rekapJenis', 'obatList', 'metodeList', 'tunggakanList'
+            'rekapMetode', 'rekapJenis', 'metodeList', 'tunggakanList'
         );
     }
 }

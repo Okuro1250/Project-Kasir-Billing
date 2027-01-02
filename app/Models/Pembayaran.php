@@ -5,12 +5,17 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 class Pembayaran extends Model
 {
     use HasFactory;
 
     protected $table = 'pembayaran';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
 
     protected $fillable = [
         'kode_pembayaran',
@@ -36,6 +41,23 @@ class Pembayaran extends Model
             'nominal_diterapkan' => 'decimal:2',
             'kembalian' => 'decimal:2',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $pembayaran): void {
+            $id = $pembayaran->id_pembayaran ?: 'PB-'.Str::ulid();
+            $pembayaran->setAttribute('id_pembayaran', $id);
+            $pembayaran->setAttribute('id', $id);
+        });
+
+        static::saving(function (self $pembayaran): void {
+            $pembayaran->setAttribute('id_metode', $pembayaran->metode_pembayaran_id);
+            $pembayaran->setAttribute(
+                'nominal_pembayaran',
+                $pembayaran->nominal_diterapkan ?? $pembayaran->nominal_bayar ?? $pembayaran->nominal_pembayaran
+            );
+        });
     }
 
     public function transaksi(): BelongsTo

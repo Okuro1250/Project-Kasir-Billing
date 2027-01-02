@@ -57,6 +57,25 @@ class AuthRoleLoginTest extends TestCase
         $this->assertAuthenticatedAs($kasir);
     }
 
+    public function test_clinic_staff_login_redirects_to_the_rme_queue(): void
+    {
+        $this->createUsersTable();
+        $clinicStaff = User::factory()->create([
+            'username' => 'petugas',
+            'email' => 'petugas@klinik.com',
+            'role' => 'petugas_klinik',
+            'is_active' => true,
+        ]);
+
+        $response = $this->post(route('login.attempt'), [
+            'login' => 'petugas',
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect(route('rekam-medis.index'));
+        $this->assertAuthenticatedAs($clinicStaff);
+    }
+
     private function createUsersTable(): void
     {
         Schema::create('users', function (Blueprint $table) {
