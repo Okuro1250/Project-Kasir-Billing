@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PembayaranController extends Controller
 {
@@ -22,7 +23,10 @@ class PembayaranController extends Controller
         }
 
         $validated = $request->validate([
-            'metode_pembayaran_id' => ['required', 'exists:metode_pembayaran,id'],
+            'metode_pembayaran_id' => [
+                'required',
+                Rule::exists('metode_pembayaran', 'id')->where('is_active', true),
+            ],
             'nominal_bayar' => ['required', 'numeric', 'min:0'],
             'referensi_non_tunai' => ['nullable', 'string', 'max:100'],
             'keterangan' => ['nullable', 'string', 'max:500'],
@@ -41,27 +45,30 @@ class PembayaranController extends Controller
 
             $sisa = (float) $transaksi->sisa_tunggakan;
 
-            // Kasus Klaim Gratis DSM (total_biaya = 0)
-            if ((float) $transaksi->total_biaya == 0.0) {
+            // Kasus Klaim Gratis DSM (total_akhir = 0)
+            if ((float) $transaksi->total_akhir == 0.0) {
                 $nominalDiterapkan = 0.0;
                 $kembalian = 0.0;
             } else {
                 if ($nominalBayar <= 0) {
                     $errorMsg = 'Nominal pembayaran harus lebih dari Rp 0 untuk tagihan berbayar.';
+
                     return null;
                 }
 
                 if ($sisa <= 0) {
                     $errorMsg = 'Tagihan ini sudah lunas dan tidak memiliki sisa tunggakan.';
+
                     return null;
                 }
 
                 // Non-tunai tidak boleh melebihi sisa tagihan; jika tunai hitung kembalian otomatis
                 if ($nominalBayar >= $sisa) {
                     $nominalDiterapkan = $sisa;
-                    $kembalian = $metode->kode === 'tunai' ? round($nominalBayar - $sisa, 2) : 0.0;
-                    if ($metode->kode !== 'tunai' && $nominalBayar > $sisa) {
-                        $errorMsg = 'Untuk pembayaran non-tunai, nominal tidak boleh melebihi sisa tagihan (Rp ' . number_format($sisa, 0, ',', '.') . ').';
+                    $kembalian = $metode->isTunai() ? round($nominalBayar - $sisa, 2) : 0.0;
+                    if (! $metode->isTunai() && $nominalBayar > $sisa) {
+                        $errorMsg = 'Untuk pembayaran non-tunai, nominal tidak boleh melebihi sisa tagihan (Rp '.number_format($sisa, 0, ',', '.').').';
+
                         return null;
                     }
                 } else {
@@ -97,10 +104,10 @@ class PembayaranController extends Controller
         $transaksi->refresh();
         $pesan = "Pembayaran {$pembayaran->kode_pembayaran} ({$metode->nama_metode}) berhasil diverifikasi.";
         if ((float) $pembayaran->kembalian > 0) {
-            $pesan .= ' Kembalian: Rp ' . number_format((float) $pembayaran->kembalian, 0, ',', '.') . '.';
+            $pesan .= ' Kembalian: Rp '.number_format((float) $pembayaran->kembalian, 0, ',', '.').'.';
         }
         if ($transaksi->status_pembayaran === 'dibayar_sebagian') {
-            $pesan .= ' Sisa tunggakan: Rp ' . number_format((float) $transaksi->sisa_tunggakan, 0, ',', '.') . '.';
+            $pesan .= ' Sisa tunggakan: Rp '.number_format((float) $transaksi->sisa_tunggakan, 0, ',', '.').'.';
         }
 
         return redirect()->route('transaksi.index', ['selected' => $transaksi->id, 'semua' => 1])

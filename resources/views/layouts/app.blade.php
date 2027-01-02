@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Dashboard Klinik')</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>
         * {
@@ -161,6 +162,22 @@
         </header>
 
         <main>
+            @if (session('success'))
+                <div class="alert alert-success" role="status">{{ session('success') }}</div>
+            @endif
+            @if (session('error'))
+                <div class="alert alert-error" role="alert">{{ session('error') }}</div>
+            @endif
+            @if ($errors->any())
+                <div class="alert alert-error" role="alert">
+                    <strong>Periksa kembali data yang dimasukkan:</strong>
+                    <ul>
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
             @yield('content')
         </main>
 

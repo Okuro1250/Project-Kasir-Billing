@@ -6,12 +6,26 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use RuntimeException;
 
 class DashboardController extends Controller
 {
     public function index(Request $request): View
     {
-        $today = Carbon::parse(DB::selectOne('SELECT CURDATE() AS today')->today);
+        $today = Carbon::today();
+        $dateExpressions = match (DB::connection()->getDriverName()) {
+            'mysql', 'mariadb' => [
+                'day' => "DATE_FORMAT(tanggal_pembayaran, '%Y-%m-%d')",
+                'hour' => 'HOUR(tanggal_pembayaran)',
+                'month' => "DATE_FORMAT(tanggal_pembayaran, '%Y-%m')",
+            ],
+            'sqlite' => [
+                'day' => "strftime('%Y-%m-%d', tanggal_pembayaran)",
+                'hour' => "CAST(strftime('%H', tanggal_pembayaran) AS INTEGER)",
+                'month' => "strftime('%Y-%m', tanggal_pembayaran)",
+            ],
+            default => throw new RuntimeException('The dashboard date aggregation is not supported by this database driver.'),
+        };
         $filterOptions = [
             'tahun_ini' => 'Tahun ini',
             'bulan_ini' => 'Bulan ini',
@@ -26,21 +40,21 @@ class DashboardController extends Controller
             'bulan_ini' => [
                 $today->copy()->startOfMonth(),
                 $today->copy()->addDay(),
-                "DATE_FORMAT(tanggal_pembayaran, '%Y-%m-%d')",
+                $dateExpressions['day'],
                 'Pemasukan harian bulan ini',
                 $today->locale('id')->translatedFormat('F Y'),
             ],
             'hari_ini' => [
                 $today->copy(),
                 $today->copy()->addDay(),
-                'HOUR(tanggal_pembayaran)',
+                $dateExpressions['hour'],
                 'Pemasukan per jam hari ini',
                 $today->locale('id')->translatedFormat('d F Y'),
             ],
             default => [
                 $today->copy()->startOfYear(),
                 $today->copy()->addDay(),
-                "DATE_FORMAT(tanggal_pembayaran, '%Y-%m')",
+                $dateExpressions['month'],
                 'Pemasukan bulanan tahun ini',
                 'Januari – Desember '.$today->year,
             ],

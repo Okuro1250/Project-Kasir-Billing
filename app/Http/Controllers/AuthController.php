@@ -39,6 +39,9 @@ class AuthController extends Controller
             if ($role === 'kasir') {
                 return redirect()->intended(route('transaksi.index'));
             }
+            if ($role === 'petugas_klinik') {
+                return redirect()->intended(route('rekam-medis.index'));
+            }
 
             return redirect()->intended(route('dashboard'));
         }

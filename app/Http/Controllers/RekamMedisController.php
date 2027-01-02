@@ -14,6 +14,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class RekamMedisController extends Controller
@@ -22,13 +24,15 @@ class RekamMedisController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
 
-        $records = RekamMedis::with(['pasien', 'petugas', 'transaksi'])
+        $records = RekamMedis::with(['pasien', 'transaksi'])
             ->when($q !== '', function ($query) use ($q) {
-                $query->where('no_kunjungan', 'like', "%{$q}%")
-                    ->orWhereHas('pasien', fn ($p) => $p
-                        ->where('nama_pasien', 'like', "%{$q}%")
-                        ->orWhere('no_rm', 'like', "%{$q}%")
-                        ->orWhere('nim_ktm', 'like', "%{$q}%"));
+                $query->where(function ($search) use ($q) {
+                    $search->where('no_kunjungan', 'like', "%{$q}%")
+                        ->orWhereHas('pasien', fn ($patient) => $patient
+                            ->where('nama_pasien', 'like', "%{$q}%")
+                            ->orWhere('no_rm', 'like', "%{$q}%")
+                            ->orWhere('nim_ktm', 'like', "%{$q}%"));
+                });
             })
             ->orderByDesc('tanggal_periksa')
             ->paginate(12)
@@ -63,17 +67,20 @@ class RekamMedisController extends Controller
             'buat_sks' => ['nullable', 'boolean'],
             'keperluan_sks' => ['nullable', 'string', 'max:160'],
             'layanan_ids' => ['nullable', 'array'],
-            'layanan_ids.*' => ['exists:layanan,id'],
+            'layanan_ids.*' => [
+                'distinct',
+                Rule::exists('layanan', 'id')->where('is_active', true),
+            ],
         ]);
 
         $rm = DB::transaction(function () use ($validated, $request) {
             $pasien = Pasien::findOrFail($validated['pasien_id']);
             $verifikasiDiskon = $request->boolean('status_verifikasi_diskon', $pasien->isWargaUnisa());
 
-            $prefix = 'KJ-' . now()->format('ymd') . '-';
-            $last = RekamMedis::where('no_kunjungan', 'like', $prefix . '%')->orderByDesc('id')->value('no_kunjungan');
+            $prefix = 'KJ-'.now()->format('ymd').'-';
+            $last = RekamMedis::where('no_kunjungan', 'like', $prefix.'%')->orderByDesc('id')->value('no_kunjungan');
             $seq = $last ? ((int) explode('-', $last)[2]) + 1 : 1;
-            $noKunjungan = $prefix . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+            $noKunjungan = $prefix.str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
 
             $rm = RekamMedis::create([
                 'no_kunjungan' => $noKunjungan,
@@ -118,9 +125,11 @@ class RekamMedisController extends Controller
 
                 $selectedIds = $validated['layanan_ids'] ?? [];
                 foreach ($selectedIds as $layananId) {
-                    $layanan = Layanan::find($layananId);
-                    if (! $layanan) {
-                        continue;
+                    $layanan = Layanan::whereKey($layananId)->lockForUpdate()->firstOrFail();
+                    if ($layanan->jenis_item === 'obat' && $layanan->stok !== null && $layanan->stok < 1) {
+                        throw ValidationException::withMessages([
+                            'layanan_ids' => "Stok {$layanan->nama_layanan} tidak mencukupi.",
+                        ]);
                     }
 
                     DetailTransaksi::create([
@@ -136,7 +145,7 @@ class RekamMedisController extends Controller
 
                     if ($layanan->jenis_item === 'obat' && $layanan->stok !== null) {
                         $sebelum = $layanan->stok;
-                        $sesudah = max(0, $sebelum - 1);
+                        $sesudah = $sebelum - 1;
                         $layanan->update(['stok' => $sesudah]);
                         ObatLog::create([
                             'layanan_id' => $layanan->id,
@@ -163,7 +172,7 @@ class RekamMedisController extends Controller
                     'transaksi_id' => $transaksi?->id,
                     'user_id' => Auth::id(),
                     'tanggal_terbit' => now()->toDateString(),
-                    'keperluan' => $validated['keperluan_sks'] ?: 'Administrasi Kampus / Ujian',
+                    'keperluan' => ($validated['keperluan_sks'] ?? null) ?: 'Administrasi Kampus / Ujian',
                     'hasil_pemeriksaan' => $validated['hasil_pemeriksaan'],
                     'berat_badan' => $validated['berat_badan'] ?? null,
                     'tinggi_badan' => $validated['tinggi_badan'] ?? null,

@@ -139,6 +139,7 @@ class TransaksiController extends Controller
 
             if ($layanan->jenis_item === 'obat' && $layanan->stok !== null && $layanan->stok < $qty) {
                 $errorMsg = "Stok {$layanan->nama_layanan} tidak mencukupi (sisa: {$layanan->stok}).";
+
                 return;
             }
 
@@ -155,6 +156,7 @@ class TransaksiController extends Controller
             } else {
                 DetailTransaksi::create([
                     'transaksi_id' => $transaksi->id,
+                    'dokter_id' => $transaksi->dokter_id,
                     'layanan_id' => $layanan->id,
                     'nama_item' => $layanan->nama_layanan,
                     'jenis_item' => $layanan->jenis_item,
